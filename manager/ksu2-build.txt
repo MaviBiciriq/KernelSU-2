@@ -1,1 +1,1 @@
-KernelSU 2
+KernelSU 2 (me.weishu.kernelsu2)
