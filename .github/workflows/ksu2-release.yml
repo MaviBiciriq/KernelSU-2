@@ -12,7 +12,7 @@ permissions:
 concurrency: ksu2-release
 jobs:
   release:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -24,11 +24,13 @@ jobs:
           set -euo pipefail
           if [ -z "$RUN_ID" ]; then
             RUN_ID=$(gh run list --workflow build-manager.yml --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
-            gh run watch "$RUN_ID" --interval 30 --exit-status
+            gh run watch "$RUN_ID" --interval 30
           fi
           read -r NUM SHA < <(gh run view "$RUN_ID" --json number,headSha --jq '"\(.number) \(.headSha)"')
           TAG="ksu2-$NUM"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          # The "manager" artifact exists only if the APK was built and signed,
+          # even when an unrelated job (such as a macOS ksud build) failed.
           gh run download "$RUN_ID" -n manager -D out
           mapfile -t APKS < <(find out -name '*.apk')
           gh release create "$TAG" "${APKS[@]}" --target "$SHA" --title "KernelSU 2 (build $NUM)" --notes "KernelSU 2 manager APK" --latest
